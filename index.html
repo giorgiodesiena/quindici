@@ -2415,6 +2415,50 @@ function applicaPrescrizione(prescrizione) {
   impostaTempo(prescrizione.secondi);
 }
 
+// La progressione del lessico è distinta dal ricordo a distanza.
+// Sono soglie prudenziali del gioco, non criteri clinici di recupero.
+function apprendimentoListaAgevole(giorno) {
+  const prove = tentativiSeriePrincipale(giorno);
+  if (prove.length === 0 || prove.length > 6) return false;
+  if (puntiPerCalibrazione(prove[0]) < 5) return false;
+  for (const prova of prove) {
+    if (prova.aiutoPrecedente) return false;
+  }
+  if (prove[prove.length - 1].punti !== 15) return false;
+  const durata = durataAttivaSessioneDaTentativi(prove);
+  return durata !== null && durata > 0 && durata <= 25 * 60;
+}
+
+function prontoPerPassoLessicale(recenti, riferimento) {
+  const oggi = chiaveData(new Date());
+  const ultima = recenti[recenti.length - 1];
+  if (!ultima || ultima.data < chiaveSpostata(oggi, -7) ||
+      !apprendimentoListaAgevole(ultima)) return false;
+
+  let valutate = 0;
+  let agevoli = 0;
+  for (let i = recenti.length - 1; i >= 0 && valutate < 5; i--) {
+    const giorno = recenti[i];
+    if (giorno.data < chiaveSpostata(oggi, -21)) break;
+    const prove = tentativiSeriePrincipale(giorno);
+    const prima = prove[0];
+    // Dopo ogni cambio di fascia, modalità, tempo o lessico si raccoglie
+    // nuova evidenza: non riciclare vecchi successi dopo una discesa di fascia.
+    if (!prima || (prima.versioneLessico || 1) !== (riferimento.versioneLessico || 1) ||
+        prima.livello !== riferimento.livello ||
+        fasciaSicura(prima.fasciaParole) !== fasciaSicura(riferimento.fasciaParole) ||
+        Number(prima.secondi) !== Number(riferimento.secondi)) break;
+    // Una giornata lunga frena l'aumento anche se lo studio iniziale è diverso.
+    const durata = durataAttivaSessioneDaTentativi(prove);
+    if (prove.length >= MAX_TENTATIVI_CONSECUTIVI ||
+        (durata !== null && durata >= SECONDI_LIMITE_SESSIONE)) return false;
+    if (!giornateComparabili(giorno, riferimento)) continue;
+    valutate++;
+    if (apprendimentoListaAgevole(giorno)) agevoli++;
+  }
+  return valutate >= 4 && agevoli >= 3;
+}
+
 function calcolaPrescrizioneGiornaliera() {
   const oggi = chiaveData(new Date());
   const salvata = stato.prescrizioneGiornaliera;
@@ -2498,6 +2542,9 @@ function calcolaPrescrizioneGiornaliera() {
     } else {
       motivo = "Mantengo questa sfida: nuove parole, con tempo per costruire collegamenti.";
     }
+  } else if (fasciaParole < 2 && prontoPerPassoLessicale(recenti, primaProva)) {
+    fasciaParole++;
+    motivo = "In più giornate comparabili hai imparato la lista con poche prove: oggi scelgo parole un po' più articolate, senza cambiare modalità o tempo iniziale. Il ricordo di ieri mantiene il suo recupero guidato.";
   } else if (giornateValutate >= 3 &&
       (difficili >= 2 || giornateFaticose >= 2)) {
     if (secondi < 300) {
@@ -2971,7 +3018,7 @@ function calcolaMinimoRecuperoAdattivo() {
   } else if (stato.difficolta === "difficile") {
     secondi = secondi + 20;
   }
-  secondi = secondi + fasciaSicura(stato.fasciaParole) * 5;
+  // La fascia lessicale non prolunga il tempo minimo suggerito di recupero.
 
   secondi = Math.max(60, Math.round(secondi / 5) * 5);
   return { secondi: secondi, motivo: motivo };

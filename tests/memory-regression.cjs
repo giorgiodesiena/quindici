@@ -207,4 +207,5 @@ async function main() {
   }
   console.log("PASS: riepilogo sempre solo del giorno corrente");
 }
-main().catch(error=>{console.error(error);process.exitCode=1;});
+module.exports = {harness, probe};
+if (require.main === module) main().catch(error=>{console.error(error);process.exitCode=1;});
