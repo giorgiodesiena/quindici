@@ -1,4 +1,74 @@
-# Progressione lessicale — 18 ottobre 2026
+# Progressione lessicale e ponte per domani — 29 ottobre 2026
+
+## Nuovo percorso Media: quota graduale
+
+Il nuovo percorso sostituisce in Media le regole del 18 ottobre descritte
+sotto. La prima nuova lista usa 3 parole della raccolta Difficile e 12 della
+raccolta Media. La modalità visualizzata rimane Media: la quota è interna,
+non un passaggio improvviso di livello.
+
+Le parole aggiunte provengono prima dalla fascia di ingresso della raccolta
+Difficile; le altre mantengono la fascia Media già assegnata. Le aree sono
+mescolate. La difficoltà editoriale non è una misura individuale.
+
+- Dopo almeno quattro giornate comparabili, almeno tre agevoli nelle ultime
+  cinque e l'ultima agevole, la quota sale di una sola parola.
+- Restano i criteri prudenziali di giornata agevole e comparabilità riportati
+  sotto. Si confrontano anche quota e versione del lessico; dopo ogni cambio
+  servono nuove giornate. I risultati precedenti non saltano la quota di 3.
+- Massimo 6 parole più impegnative su 15, mantenendo la maggioranza abituale.
+  Due giornate faticose comparabili possono ridurre la quota di una parola,
+  senza scendere sotto 3. Un richiamo di ieri basso non aumenta il suo carico.
+- In Media restano invariati modalità, fascia di base e tempo iniziale
+  precedente. Non si sommano il vecchio aumento di fascia e la nuova quota.
+  Per un nuovo profilo resta il valore iniziale preesistente di 3 minuti.
+- Non cambiano le formule di studio dei tentativi successivi né il minimo
+  suggerito di recupero. Nessun blocco o durata massima viene introdotto.
+- Mix e Difficile conservano le regole precedenti. Una partita già avviata
+  riprende la stessa lista e i tempi salvati, senza conversioni.
+
+Le nuove liste Media registrano versioneLessico 3, quota desiderata e quota
+effettiva in liste, tentativi, pausa/ripresa e backup. I dati precedenti
+restano compatibili. Se il gruppo impegnativo nuovo si esaurisce, si completa
+con parole Media senza dichiarare una quota inesistente. Quella lista non
+giustifica un aumento. Restano le protezioni dei 30 giorni e delle parole di
+ieri; il ripiego su parole meno recenti riguarda solo raccolte esaurite.
+
+## Ponte per domani
+
+Il ripasso facoltativo esistente seleziona le due parole più spesso mancate
+della prima lista di oggi, destinata a domani. Usa solo errori effettivamente
+registrati nella stessa lista. Se è documentata una sola parola fragile,
+ne propone una; senza dati affidabili non inventa fragilità.
+
+Propone una piccola scena creata dal giocatore e, dopo l'intervallo breve già
+previsto, una sola riprova senza parole visibili. Poi mostra cosa è stato
+ritrovato e cosa è da rivedere e termina. Tornare al gioco è sempre possibile.
+Una proposta non ancora aperta si aggiorna dopo altri tentativi; dopo la
+prima apertura rimane stabile. Le vecchie bozze già iniziate restano compatibili.
+
+Il richiamo libero di domani precede gli aiuti. Il recupero guidato resta
+disponibile e nessuna parola di ieri viene forzata nella nuova lista.
+Il confronto spontaneo delle parole ripassate usa solo ripassi effettivamente
+svolti. Una risposta mostrata non conta come ricordata spontaneamente.
+
+Sono euristiche di gioco, non criteri clinici o una terapia validata. Le
+parole del ponte sono selezionate proprio perché fragili: confrontarle con
+tutte le altre non dimostra da solo l'efficacia dell'esercizio.
+
+## Verifiche aggiuntive
+
+```
+node tests/word-quota-regression.cjs
+node tests/bridge-regression.cjs
+```
+
+Test browser facoltativo: `node tests/browser-smoke.cjs` con Playwright già
+installato, profilo isolato, dati sintetici e viewport mobile. Le variabili
+`PLAYWRIGHT_MODULE`, `BROWSER_CHANNEL` o `BROWSER_EXECUTABLE` consentono di
+usare runtime e browser esistenti senza installazioni.
+
+## Regole precedenti: riferimento per Mix e Difficile
 
 ## Scopo
 

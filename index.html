@@ -566,9 +566,9 @@ body {
       <button class="bottone" id="riprendi-partita">Riprendi la stessa partita</button>
     </div>
     <div class="pannello acceso" id="pannello-ripasso-breve" style="display:none">
-      <b>Un piccolo ricordo, più tardi</b>
+      <b>Ponte per domani</b>
       <p id="dettaglio-ripasso-breve"></p>
-      <button class="bottone secondario" id="apri-ripasso-breve">Prova il richiamo breve</button>
+      <button class="bottone secondario" id="apri-ripasso-breve">Apri il ponte facoltativo</button>
     </div>
     <div class="pannello acceso" id="pannello-richiamo" style="display:none">
       <div class="etichetta">Memoria di ieri</div>
@@ -853,13 +853,13 @@ body {
 
   <section class="schermata" id="schermata-ripasso-breve">
     <div class="pannello">
-      <h2>Un piccolo ricordo</h2>
+      <h2>Ponte per domani</h2>
       <p id="consegna-ripasso-breve"></p>
-      <label for="risposta-ripasso-breve">Scrivi le parole, separate da una virgola</label>
+      <label id="etichetta-risposta-ripasso" for="risposta-ripasso-breve">Scrivi le parole, separate da una virgola</label>
       <textarea id="risposta-ripasso-breve" rows="3" style="width:100%;box-sizing:border-box;font-size:1.1rem" autocomplete="off" spellcheck="false"></textarea>
       <button class="bottone" id="controlla-ripasso-breve">Controlla</button>
       <div id="esito-ripasso-breve" aria-live="polite"></div>
-      <button class="bottone secondario" id="chiudi-ripasso-breve">Torna al gioco</button>
+      <button class="bottone secondario" id="chiudi-ripasso-breve">Torna al gioco, anche senza finire</button>
     </div>
   </section>
 <script>
@@ -1518,6 +1518,9 @@ const stato = {
   mancanti: [],
   difficolta: "media",
   fasciaParole: 0,
+  quotaImpegnative: null,
+  paroleImpegnativeLista: null,
+  versioneLessicoLista: 2,
   secondiScelti: 180,
   secondiTentativo: 180,
   secondiUsatiTentativo: 0,
@@ -1783,6 +1786,9 @@ function registraListaGenerata(parole) {
     parole: parole.slice(),
     livello: stato.difficolta,
     fasciaParole: stato.fasciaParole,
+    quotaImpegnative: stato.quotaImpegnative,
+    paroleImpegnativeLista: stato.paroleImpegnativeLista,
+    versioneLessico: stato.versioneLessicoLista,
     listaId: creaIdLista(parole),
     sessioneId: stato.sessioneId
   };
@@ -1837,13 +1843,13 @@ function pescaParole() {
   const areeUsate = {};
   const fascia = fasciaSicura(stato.fasciaParole);
 
-  function estrai(livello, quante) {
+  function estrai(livello, quante, soloNuove, fasciaPreferita) {
     let candidate = Object.values(SCHEDE_PAROLE).filter(function (scheda) {
       return scheda.livello === livello && !escluse.has(normalizza(scheda.parola));
     });
     // Solo se l'archivio recente esaurisce il livello, riusa le meno recenti.
     // Le parole del richiamo di ieri restano sempre escluse.
-    if (candidate.length < quante) {
+    if (!soloNuove && candidate.length < quante) {
       const ultimaUscita = {};
       for (const lista of stato.storicoListe) {
         for (const parola of lista.parole || []) {
@@ -1862,10 +1868,21 @@ function pescaParole() {
       candidate = candidate.concat(ripetibili.slice(0, quante - candidate.length));
     }
     for (let i = 0; i < quante && candidate.length > 0; i++) {
-      const minimoArea = Math.min.apply(null, candidate.map(function (p) {
+      // Per le parole aggiunte si parte dalla fascia di ingresso del lessico
+      // difficile. Le aree restano miste, senza anticipare fasce più alte.
+      let disponibili = candidate;
+      if (fasciaPreferita !== undefined) {
+        const distanza = Math.min.apply(null, candidate.map(function (p) {
+          return Math.abs(p.fascia - fasciaPreferita);
+        }));
+        disponibili = candidate.filter(function (p) {
+          return Math.abs(p.fascia - fasciaPreferita) === distanza;
+        });
+      }
+      const minimoArea = Math.min.apply(null, disponibili.map(function (p) {
         return areeUsate[p.area] || 0;
       }));
-      const diverse = candidate.filter(function (p) {
+      const diverse = disponibili.filter(function (p) {
         return (areeUsate[p.area] || 0) === minimoArea;
       });
       const correnti = diverse.filter(function (p) { return p.fascia === fascia; });
@@ -1880,13 +1897,20 @@ function pescaParole() {
     }
   }
 
-  if (stato.difficolta === "mix") {
+  const usaQuota = stato.difficolta === "media" && Number.isInteger(stato.quotaImpegnative);
+  if (usaQuota) {
+    estrai("difficile", quotaImpegnativeSicura(stato.quotaImpegnative), true, 0);
+    stato.paroleImpegnativeLista = scelte.length;
+    estrai("media", 15 - scelte.length);
+  } else if (stato.difficolta === "mix") {
     const difficili = [5, 7, 9][fascia];
     estrai("media", 15 - difficili);
     estrai("difficile", difficili);
   } else {
     estrai(stato.difficolta === "difficile" ? "difficile" : "media", 15);
   }
+  stato.versioneLessicoLista = usaQuota ? 3 : 2;
+  if (!usaQuota) stato.paroleImpegnativeLista = null;
   mescola(scelte);
   stato.paroleNuoveLista = scelte.filter(function (p) { return !escluse.has(normalizza(p)); }).length;
   stato.rinforziOggi = [];
@@ -2408,6 +2432,8 @@ function applicaPrescrizione(prescrizione) {
   stato.dataCalibrazioneAutomatica = prescrizione.data;
   stato.motivoCalibrazioneAutomatica = prescrizione.motivo;
   stato.fasciaParole = fasciaSicura(prescrizione.fasciaParole);
+  stato.quotaImpegnative = prescrizione.livello === "media" ?
+    quotaImpegnativeSicura(prescrizione.quotaImpegnative) : null;
   stato.sfidaAutomatica = prescrizione.sfida === true;
   stato.livelloBaseSfida = prescrizione.livelloPrecedente || null;
   stato.tempoBaseSfida = prescrizione.tempoPrecedente || null;
@@ -2447,7 +2473,10 @@ function prontoPerPassoLessicale(recenti, riferimento) {
     if (!prima || (prima.versioneLessico || 1) !== (riferimento.versioneLessico || 1) ||
         prima.livello !== riferimento.livello ||
         fasciaSicura(prima.fasciaParole) !== fasciaSicura(riferimento.fasciaParole) ||
+        (prima.versioneLessico === 3 && prima.quotaImpegnative !== riferimento.quotaImpegnative) ||
         Number(prima.secondi) !== Number(riferimento.secondi)) break;
+    if (prima.versioneLessico === 3 &&
+        prima.paroleImpegnativeLista !== prima.quotaImpegnative) return false;
     // Una giornata lunga frena l'aumento anche se lo studio iniziale è diverso.
     const durata = durataAttivaSessioneDaTentativi(prove);
     if (prove.length >= MAX_TENTATIVI_CONSECUTIVI ||
@@ -2459,6 +2488,47 @@ function prontoPerPassoLessicale(recenti, riferimento) {
   return valutate >= 4 && agevoli >= 3;
 }
 
+function quotaImpegnativeSicura(valore) {
+  if (!Number.isInteger(valore)) return 3;
+  return Math.max(3, Math.min(6, valore));
+}
+
+function prescrizioneQuotaMedia(recenti, prima) {
+  let quota = quotaImpegnativeSicura(prima.quotaImpegnative);
+  let motivo = "Mantengo modalità e tempi: " + quota +
+    " parole più impegnative, insieme alle parole del livello abituale.";
+  if (prima.versioneLessico !== 3) {
+    quota = 3;
+    motivo = "Parto con 3 parole della raccolta più impegnativa su 15. I tempi non cambiano; prima di aumentare raccolgo nuove giornate.";
+  } else if (quota < 6 && prontoPerPassoLessicale(recenti, prima)) {
+    quota++;
+    motivo = "Più giornate sono state agevoli: aggiungo una sola parola più impegnativa, per un totale di " +
+      quota + " su 15. Modalità e tempi restano invariati.";
+  } else {
+    let faticose = 0;
+    let valutate = 0;
+    const limite = chiaveSpostata(chiaveData(new Date()), -21);
+    for (let i = recenti.length - 1; i >= 0 && valutate < 5; i--) {
+      const giorno = recenti[i];
+      if (giorno.data < limite || !giornateComparabili(giorno, prima)) break;
+      const prove = tentativiSeriePrincipale(giorno);
+      valutate++;
+      const durata = durataAttivaSessioneDaTentativi(prove);
+      if (prove.length >= MAX_TENTATIVI_CONSECUTIVI ||
+          (durata !== null && durata >= SECONDI_LIMITE_SESSIONE)) faticose++;
+    }
+    if (quota > 3 && faticose >= 2) {
+      quota--;
+      motivo = "Due giornate sono state impegnative: tolgo una parola più difficile, senza cambiare i tempi.";
+    }
+  }
+  return {
+    data: chiaveData(new Date()), livello: "media", secondi: prima.secondi || 180,
+    fasciaParole: fasciaSicura(prima.fasciaParole), quotaImpegnative: quota,
+    motivo: motivo, sfida: false, livelloPrecedente: null, tempoPrecedente: null
+  };
+}
+
 function calcolaPrescrizioneGiornaliera() {
   const oggi = chiaveData(new Date());
   const salvata = stato.prescrizioneGiornaliera;
@@ -2467,6 +2537,7 @@ function calcolaPrescrizioneGiornaliera() {
       typeof salvata.secondi === "number" && salvata.secondi >= 30 && salvata.secondi <= 300) {
     // Compatibilità con le prescrizioni create prima delle fasce interne.
     salvata.fasciaParole = fasciaSicura(salvata.fasciaParole);
+    if (salvata.livello === "media") salvata.quotaImpegnative = quotaImpegnativeSicura(salvata.quotaImpegnative);
     return stato.prescrizioneGiornaliera;
   }
 
@@ -2478,6 +2549,7 @@ function calcolaPrescrizioneGiornaliera() {
       livello: prima.livello || "media",
       secondi: prima.secondi || 180,
       fasciaParole: fasciaSicura(prima.fasciaParole),
+      quotaImpegnative: (prima.livello || "media") === "media" ? quotaImpegnativeSicura(prima.quotaImpegnative) : null,
       motivo: "Mantengo per tutta la giornata l'impostazione già assegnata al primo esercizio.",
       sfida: prima.sfidaAutomatica === true,
       livelloPrecedente: prima.livelloBaseSfida || null,
@@ -2488,7 +2560,7 @@ function calcolaPrescrizioneGiornaliera() {
   const recenti = ultimeGiornateAllenate(14);
   if (recenti.length === 0) {
     return {
-      data: oggi, livello: "media", secondi: 180, fasciaParole: 0,
+      data: oggi, livello: "media", secondi: 180, fasciaParole: 0, quotaImpegnative: 3,
       motivo: "È il primo allenamento registrato: parto da Media con 3 minuti.", sfida: false
     };
   }
@@ -2496,6 +2568,7 @@ function calcolaPrescrizioneGiornaliera() {
   const ultima = recenti[recenti.length - 1];
   const tentativiUltimaSerie = tentativiSeriePrincipale(ultima);
   const primaProva = tentativiUltimaSerie[0];
+  if ((primaProva.livello || "media") === "media") return prescrizioneQuotaMedia(recenti, primaProva);
   let livello = primaProva.livello || "media";
   let secondi = primaProva.secondi || 180;
   let fasciaParole = fasciaSicura(primaProva.fasciaParole);
@@ -4291,7 +4364,9 @@ function registraTentativo(punti, indiciMancanti) {
       Math.max(1, Math.round((Date.now() - stato.inizioTentativoTimestamp) / 1000)) : null,
     livello: stato.difficolta,
     fasciaParole: stato.fasciaParole,
-    versioneLessico: 2,
+    versioneLessico: stato.versioneLessicoLista,
+    quotaImpegnative: stato.quotaImpegnative,
+    paroleImpegnativeLista: stato.paroleImpegnativeLista,
     sfidaAutomatica: stato.sfidaAutomatica,
     livelloBaseSfida: stato.livelloBaseSfida,
     tempoBaseSfida: stato.tempoBaseSfida,
@@ -6803,6 +6878,7 @@ function giornateComparabili(giorno, riferimento) {
   if (!prove.length) return false;
   const prima = prove[0];
   if ((prima.versioneLessico || 1) !== (riferimento.versioneLessico || 1)) return false;
+  if (prima.versioneLessico === 3 && prima.quotaImpegnative !== riferimento.quotaImpegnative) return false;
   if (prima.livello !== riferimento.livello ||
       fasciaSicura(prima.fasciaParole) !== fasciaSicura(riferimento.fasciaParole) ||
       Number(prima.secondi) !== Number(riferimento.secondi)) return false;
@@ -6814,6 +6890,7 @@ function giornateComparabili(giorno, riferimento) {
 
 const CAMPI_PARTITA = [
   'parole','scritte','mancanti','difficolta','fasciaParole','secondiScelti','secondiTentativo',
+  'quotaImpegnative','paroleImpegnativeLista','versioneLessicoLista',
   'secondiUsatiTentativo','secondiRimasti','secondiTotaliFase','fase','tentativo',
   'secondiMinimiRecupero','secondiUsatiRecupero','punteggiSessione','sessioneId','dataSessione',
   'inizioTentativiSessione','inizioSessioneTimestamp','inizioTentativoTimestamp',
@@ -6974,6 +7051,10 @@ function mettiInPausa() {
 function riprendiPartita() {
   const copia = partitaSospesaValida();
   if (!copia) return;
+  // Una partita precedente all'aggiornamento conserva lista e metadati originali.
+  stato.quotaImpegnative = null;
+  stato.paroleImpegnativeLista = null;
+  stato.versioneLessicoLista = 2;
   for (const campo of CAMPI_PARTITA) if (copia.stato[campo] !== undefined) stato[campo] = copia.stato[campo];
   stato.modalita = 'sessione';
   stato.partitaInCorso = true;
@@ -7054,19 +7135,49 @@ function applicaRevisioneRisposte() {
 function preparaRipassoBreve() {
   const oggi = chiaveData(new Date());
   const esistente = leggiLocaleOggetto(CHIAVE_RIPASSO);
-  if (esistente && esistente.data === oggi) return;
-  if (!stato.serie || stato.serie.data !== oggi) return;
+  if (esistente && esistente.data === oggi &&
+      (esistente.tipo !== 'ponte-domani' || esistente.fase !== 'prepara' ||
+       esistente.scenaVista === true || !Array.isArray(esistente.prove) ||
+       esistente.prove.length > 0)) return;
+  if (!stato.serie || stato.serie.data !== oggi ||
+      !Array.isArray(stato.serie.parole) || !stato.serie.listaId) return;
   const giorno = trovaGiorno(oggi);
   if (!giorno || !giorno.tentativi.length) return;
-  // Due o tre parole della prima lista di oggi: il lavoro resta separato dai tentativi.
-  const lista = stato.serie.parole.slice();
-  mescola(lista);
-  const parole = lista.slice(0,3);
+  if (giorno.ripassiBrevi && Array.isArray(giorno.ripassiBrevi.prove) &&
+      giorno.ripassiBrevi.prove.length > 0) return;
+  // La prima lista del giorno è quella che verrà richiamata domani.
+  // Contano solo errori per parola registrati su quella lista, mai il punteggio totale.
+  const frequenze = new Map();
+  for (const prova of giorno.tentativi) {
+    if (prova.listaId !== stato.serie.listaId || !Array.isArray(prova.mancate)) continue;
+    for (const indice of new Set(prova.mancate)) {
+      if (!Number.isInteger(indice) || indice < 0 || indice >= stato.serie.parole.length) continue;
+      frequenze.set(indice, (frequenze.get(indice) || 0) + 1);
+    }
+  }
+  const indici = Array.from(frequenze.keys());
+  indici.sort(function (a,b) { return frequenze.get(b) - frequenze.get(a) || a - b; });
+  const parole = [];
+  for (const indice of indici.slice(0,2)) parole.push(stato.serie.parole[indice]);
+  if (parole.length === 0) return;
   const ieri = stato.giorni.filter(function (g) { return g.data < oggi && g.ripassiBrevi; }).slice(-1)[0];
   const intervallo = ieri ? Math.max(30,Math.min(180,Number(ieri.ripassiBrevi.intervalloSuccessivo) || 60)) : 60;
-  scriviLocaleOggetto(CHIAVE_RIPASSO, {data:oggi,parole:parole,listaId:stato.serie.listaId,
+  scriviLocaleOggetto(CHIAVE_RIPASSO, {tipo:'ponte-domani',data:oggi,parole:parole,listaId:stato.serie.listaId,
     intervallo:intervallo,prontoAl:Date.now(),prove:[],fase:'prepara'});
 }
+
+function bozzaRipassoUtilizzabile(bozza) {
+  if (!bozza || bozza.data !== chiaveData(new Date()) ||
+      !Array.isArray(bozza.parole) || !Array.isArray(bozza.prove) ||
+      !['prepara','attesa','esito'].includes(bozza.fase) ||
+      !Number.isFinite(bozza.prontoAl) || !Number.isFinite(bozza.intervallo) ||
+      bozza.intervallo <= 0) return false;
+  if (bozza.tipo === 'ponte-domani') {
+    return bozza.parole.length >= 1 && bozza.parole.length <= 2 && bozza.prove.length < 1;
+  }
+  return bozza.parole.length >= 2 && bozza.parole.length <= 3 && bozza.prove.length < 3;
+}
+
 function aggiornaPannelliNuovi() {
   const copia = partitaSospesaValida();
   document.getElementById('pannello-riprendi').style.display = copia ? 'block' : 'none';
@@ -7077,38 +7188,62 @@ function aggiornaPannelliNuovi() {
   if (!inizia.disabled) inizia.textContent = copia ?
     'Nuova partita (sostituisce quella in pausa)' : "Inizia l'esercizio di oggi";
   ripassoBreve = leggiLocaleOggetto(CHIAVE_RIPASSO);
-  const valido = ripassoBreve && ripassoBreve.data === chiaveData(new Date()) &&
-    Array.isArray(ripassoBreve.parole) && ripassoBreve.parole.length >= 2 &&
-    Array.isArray(ripassoBreve.prove) && ripassoBreve.prove.length < 3;
+  const valido = bozzaRipassoUtilizzabile(ripassoBreve);
   document.getElementById('pannello-ripasso-breve').style.display = valido ? 'block' : 'none';
   if (valido) {
     const rimasti = Math.max(0,Math.ceil((ripassoBreve.prontoAl-Date.now())/1000));
-    document.getElementById('dettaglio-ripasso-breve').textContent = ripassoBreve.fase === 'prepara' ?
-      'Facoltativo: scegliamo tre parole di oggi da rivedere e poi ricordare dopo una breve attività diversa.' : rimasti ?
-      'Facoltativo: dopo una breve attività diversa, torna fra circa ' + formattaTempo(rimasti) + '.' :
-      'Se ti va, riprendi tre parole di oggi. È un ripasso separato dal punteggio della partita.';
+    let dettaglio = 'Il ripasso precedente è ancora disponibile con le sue risposte salvate.';
+    if (ripassoBreve.tipo === 'ponte-domani') {
+      dettaglio = 'Facoltativo: riprendi le ' + ripassoBreve.parole.length +
+        ' parole saltate più spesso, poi fai un solo richiamo. Non cambia il punteggio della partita.';
+      if (ripassoBreve.parole.length === 1) {
+        dettaglio = 'Facoltativo: riprendi la sola parola saltata nei tentativi, poi fai un solo richiamo. Non cambia il punteggio della partita.';
+      }
+    }
+    if (ripassoBreve.fase === 'attesa' && rimasti > 0) {
+      dettaglio = 'Puoi continuare il gioco o fare altro. Il richiamo facoltativo sarà pronto fra circa ' + formattaTempo(rimasti) + '.';
+    }
+    document.getElementById('dettaglio-ripasso-breve').textContent = dettaglio;
     document.getElementById('apri-ripasso-breve').style.display = ripassoBreve.fase === 'prepara' || !rimasti ? 'block' : 'none';
   }
 }
 function apriRipassoBreve() {
   aggiornaPannelliNuovi();
-  if (!ripassoBreve || ripassoBreve.prove.length >= 3) return;
+  if (!bozzaRipassoUtilizzabile(ripassoBreve)) return;
   mostraSchermata('ripasso-breve');
+  const preparazione = ripassoBreve.fase === 'prepara';
+  const pronto = ripassoBreve.fase === 'attesa' && Date.now() >= ripassoBreve.prontoAl;
+  const ponte = ripassoBreve.tipo === 'ponte-domani';
+  if (ponte && preparazione) {
+    ripassoBreve.scenaVista = true;
+    scriviLocaleOggetto(CHIAVE_RIPASSO,ripassoBreve);
+  }
   document.getElementById('risposta-ripasso-breve').value = ripassoBreve.testoInCorso || '';
   document.getElementById('esito-ripasso-breve').textContent = '';
-  document.getElementById('controlla-ripasso-breve').style.display = 'block';
-  document.getElementById('controlla-ripasso-breve').textContent = ripassoBreve.fase === 'prepara' ? 'Le ho guardate: inizia la pausa' : 'Controlla';
-  document.getElementById('risposta-ripasso-breve').style.display = ripassoBreve.fase === 'prepara' ? 'none' : 'block';
-  document.getElementById('consegna-ripasso-breve').textContent =
-    ripassoBreve.fase === 'prepara' ? 'Collega queste tre parole in una piccola scena: ' + ripassoBreve.parole.join(' · ') :
-      'Quali erano le tre parole del piccolo ripasso? Puoi fermarti quando vuoi.';
+  document.getElementById('controlla-ripasso-breve').style.display = preparazione || pronto ? 'block' : 'none';
+  document.getElementById('controlla-ripasso-breve').textContent = preparazione ? 'Ho immaginato la scena: inizia la pausa' : 'Controlla e concludi';
+  document.getElementById('risposta-ripasso-breve').style.display = pronto ? 'block' : 'none';
+  document.getElementById('etichetta-risposta-ripasso').style.display = pronto ? 'block' : 'none';
+  let consegna = 'Fai una breve attività diversa. Puoi tornare al gioco quando vuoi.';
+  if (preparazione) {
+    consegna = 'Immagina una piccola scena concreta con: ' + ripassoBreve.parole.join(' · ') +
+      '. Poi faremo un solo richiamo, senza riguardarle.';
+  } else if (pronto) {
+    consegna = 'Ripensa alla tua scena: quali parole ricordi? Un solo tentativo, poi il ponte è concluso. Puoi anche saltarlo.';
+  }
+  if (!ponte) {
+    if (preparazione) consegna = 'Riprendi il ripasso precedente: immagina una scena con ' + ripassoBreve.parole.join(' · ') + '.';
+    else if (pronto) consegna = 'Quali parole ricordi dal ripasso precedente? Puoi fermarti quando vuoi.';
+    if (!preparazione) document.getElementById('controlla-ripasso-breve').textContent = 'Controlla';
+  }
+  document.getElementById('consegna-ripasso-breve').textContent = consegna;
   if (ripassoBreve.fase === 'esito') {
     document.getElementById('controlla-ripasso-breve').style.display = 'none';
     document.getElementById('esito-ripasso-breve').textContent = 'Ripasso già registrato. Le parole erano: ' + ripassoBreve.parole.join(' · ');
   }
 }
 function controllaRipassoBreve() {
-  if (!ripassoBreve || ripassoBreve.fase === 'esito') return;
+  if (!bozzaRipassoUtilizzabile(ripassoBreve) || ripassoBreve.fase === 'esito') return;
   if (ripassoBreve.fase === 'prepara') {
     ripassoBreve.fase = 'attesa';
     ripassoBreve.prontoAl = Date.now()+ripassoBreve.intervallo*1000;
@@ -7117,20 +7252,24 @@ function controllaRipassoBreve() {
     aggiornaPannelliNuovi();
     return;
   }
+  if (Date.now() < ripassoBreve.prontoAl) return;
   const risposte = document.getElementById('risposta-ripasso-breve').value.split(/[,;\n]+/).map(normalizza);
   const corrette = ripassoBreve.parole.filter(function (p) { return risposte.includes(normalizza(p)); });
   const intervalloEffettivo = Math.max(0, Math.round((Date.now() - (ripassoBreve.prontoAl - ripassoBreve.intervallo*1000))/1000));
   const prova = {punti:corrette.length,totale:ripassoBreve.parole.length,intervallo:intervalloEffettivo,ora:Date.now()};
   ripassoBreve.prove.push(prova);
-  ripassoBreve.intervallo = corrette.length === ripassoBreve.parole.length ?
-    Math.min(600,ripassoBreve.intervallo*2) : Math.max(30,Math.round(ripassoBreve.intervallo/2));
-  ripassoBreve.prontoAl = Date.now()+ripassoBreve.intervallo*1000;
+  if (ripassoBreve.tipo !== 'ponte-domani') {
+    ripassoBreve.intervallo = corrette.length === ripassoBreve.parole.length ?
+      Math.min(600,ripassoBreve.intervallo*2) : Math.max(30,Math.round(ripassoBreve.intervallo/2));
+    ripassoBreve.prontoAl = Date.now()+ripassoBreve.intervallo*1000;
+  }
   ripassoBreve.fase = 'esito';
   ripassoBreve.testoInCorso = '';
   scriviLocaleOggetto(CHIAVE_RIPASSO,ripassoBreve);
   const giorno = giornoDiOggi();
   giorno.ripassiBrevi = {parole:ripassoBreve.parole.slice(),listaId:ripassoBreve.listaId,
     prove:ripassoBreve.prove.slice(),intervalloSuccessivo:ripassoBreve.intervallo};
+  if (ripassoBreve.tipo === 'ponte-domani') giorno.ripassiBrevi.tipo = 'ponte-domani';
   salvaGiorni();
   const contenitore = document.getElementById('esito-ripasso-breve');
   contenitore.innerHTML = '';
@@ -7139,7 +7278,27 @@ function controllaRipassoBreve() {
     riga.textContent=(corrette.includes(parola) ? '✓ Ricordata: ' : 'Da riprendere: ')+parola;
     contenitore.appendChild(riga);
   }
+  const conclusione = document.createElement('p');
+  conclusione.textContent = 'Ponte concluso per oggi. Le risposte mostrate non contano come parole ricordate. Domani il richiamo resta libero, poi guidato se serve.';
+  if (ripassoBreve.tipo !== 'ponte-domani') {
+    conclusione.textContent = 'Ripasso precedente registrato. Le risposte mostrate non contano come parole ricordate.';
+  }
+  contenitore.appendChild(conclusione);
+  document.getElementById('risposta-ripasso-breve').style.display = 'none';
+  document.getElementById('etichetta-risposta-ripasso').style.display = 'none';
+  document.getElementById('consegna-ripasso-breve').textContent = '';
   document.getElementById('controlla-ripasso-breve').style.display = 'none';
+}
+
+function chiudiRipassoBreve() {
+  salvaBozzaRipasso();
+  if (ripassoBreve && ripassoBreve.tipo !== 'ponte-domani' && ripassoBreve.fase === 'esito') {
+    ripassoBreve.fase = 'attesa';
+    ripassoBreve.prontoAl = Date.now()+ripassoBreve.intervallo*1000;
+    scriviLocaleOggetto(CHIAVE_RIPASSO,ripassoBreve);
+  }
+  mostraSchermata('inizio');
+  aggiornaPannelliNuovi();
 }
 
 const SITUAZIONI_FAMILIARI = {
@@ -7183,15 +7342,7 @@ document.getElementById('torna-risposte').addEventListener('click',function () {
 });
 document.getElementById('apri-ripasso-breve').addEventListener('click',apriRipassoBreve);
 document.getElementById('controlla-ripasso-breve').addEventListener('click',controllaRipassoBreve);
-document.getElementById('chiudi-ripasso-breve').addEventListener('click',function () {
-  salvaBozzaRipasso();
-  if (ripassoBreve && ripassoBreve.fase === 'esito') {
-    ripassoBreve.fase='attesa';
-    ripassoBreve.prontoAl=Date.now()+ripassoBreve.intervallo*1000;
-    scriviLocaleOggetto(CHIAVE_RIPASSO,ripassoBreve);
-  }
-  mostraSchermata('inizio'); aggiornaPannelliNuovi();
-});
+document.getElementById('chiudi-ripasso-breve').addEventListener('click',chiudiRipassoBreve);
 document.addEventListener('visibilitychange',function () {
   if (document.hidden) {
     salvaRichiamiInCorso();
@@ -7334,8 +7485,15 @@ function verificaDatiBackup(dati) {
       }));
     }
     if (giorno.ripassiBrevi) {
-      richiediBackup(paroleBackup(giorno.ripassiBrevi.parole, 2, 3));
+      let minimoRipasso = 2;
+      let massimoRipasso = 3;
+      if (giorno.ripassiBrevi.tipo === 'ponte-domani') {
+        minimoRipasso = 1;
+        massimoRipasso = 2;
+      }
+      richiediBackup(paroleBackup(giorno.ripassiBrevi.parole, minimoRipasso, massimoRipasso));
       verificaProveBackup(giorno.ripassiBrevi.prove);
+      if (giorno.ripassiBrevi.tipo === 'ponte-domani') richiediBackup(giorno.ripassiBrevi.prove.length <= 1);
     }
   }
   verificaSerieBackup(dati['quindici:serie']);
@@ -7387,11 +7545,19 @@ function verificaDatiBackup(dati) {
   }
   const ripasso = dati[CHIAVE_RIPASSO];
   if (ripasso !== null) {
-    richiediBackup(oggettoBackup(ripasso) && dataBackup(ripasso.data) && paroleBackup(ripasso.parole,2,3) &&
+    let minimoRipasso = 2;
+    let massimoRipasso = 3;
+    let massimoProve = 3;
+    if (oggettoBackup(ripasso) && ripasso.tipo === 'ponte-domani') {
+      minimoRipasso = 1;
+      massimoRipasso = 2;
+      massimoProve = 1;
+    }
+    richiediBackup(oggettoBackup(ripasso) && dataBackup(ripasso.data) && paroleBackup(ripasso.parole,minimoRipasso,massimoRipasso) &&
       ['prepara','attesa','esito'].includes(ripasso.fase) && Number.isFinite(ripasso.intervallo) &&
       ripasso.intervallo > 0 && Number.isFinite(ripasso.prontoAl));
     verificaProveBackup(ripasso.prove);
-    richiediBackup(ripasso.prove.length <= 3);
+    richiediBackup(ripasso.prove.length <= massimoProve);
     if (ripasso.testoInCorso !== undefined) richiediBackup(typeof ripasso.testoInCorso === 'string');
   }
   const bozza = dati[CHIAVE_BOZZA_RICHIAMO];

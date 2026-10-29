@@ -140,7 +140,10 @@ async function main() {
 
   const adaptation=harness(); successfulDays(adaptation);
   const next=adaptation.context.calcolaPrescrizioneGiornaliera();
-  assert.equal(next.livello,"mix"); assert.equal(next.secondi,120); assert.equal(next.fasciaParole,0);
+  assert.equal(next.livello,"media"); assert.equal(next.secondi,120); assert.equal(next.fasciaParole,2);
+  assert.equal(next.quotaImpegnative,3,"Vecchi successi non saltano l'introduzione graduale");
+  const mix=harness(); successfulDays(mix,5,"mix",2);
+  assert.equal(mix.context.calcolaPrescrizioneGiornaliera().livello,"difficile");
   const missing=harness(); successfulDays(missing);
   for(const d of missing.state.giorni)d.richiamo=null;
   assert.equal(missing.context.calcolaPrescrizioneGiornaliera().livello,"media");
@@ -148,7 +151,8 @@ async function main() {
   assert.equal(low.context.calcolaPrescrizioneGiornaliera().livello,"media");
   const gradual=harness(); successfulDays(gradual,5,"media",0);
   const step=gradual.context.calcolaPrescrizioneGiornaliera();
-  assert.equal(step.livello,"media"); assert.equal(step.fasciaParole,1); assert.equal(step.secondi,120);
+  assert.equal(step.livello,"media"); assert.equal(step.fasciaParole,0); assert.equal(step.secondi,120);
+  assert.equal(step.quotaImpegnative,3);
   const saved={data:"2026-09-30",livello:"media",secondi:150,fasciaParole:1};
   gradual.state.prescrizioneGiornaliera=saved;
   assert.equal(gradual.context.calcolaPrescrizioneGiornaliera(),saved);
@@ -157,8 +161,8 @@ async function main() {
     for(const trial of day.tentativi)trial.durataAttivaSessione=2400;
   }
   const easier=fatigue.context.calcolaPrescrizioneGiornaliera();
-  assert.equal(easier.livello,"media"); assert.equal(easier.secondi,150);
-  console.log("PASS: Mix senza ridurre il tempo, gradualità, richiami mancanti e impostazione stabile nel giorno");
+  assert.equal(easier.livello,"media"); assert.equal(easier.secondi,120);
+  console.log("PASS: quota Media senza cambiare tempi, altri livelli e impostazione stabile nel giorno");
 
   const spaced=harness();
   spaced.state.giorni=[{data:"2026-09-29",tentativi:[],ripassiBrevi:{parole:["cane","gatto","mucca"],prove:[{punti:2}]} }];

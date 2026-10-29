@@ -8,7 +8,7 @@ function history({recall = 2, tier = 0, count = 5} = {}) {
   const h = harness('2026-10-18');
   for (let i = 0; i < count; i++) {
     const date = '2026-10-' + (13 + i);
-    const trials = [6, 9, 11, 12, 14, 15].map((score, j) => probe(j + 1, score, 'media', tier, 150));
+    const trials = [6, 9, 11, 12, 14, 15].map((score, j) => probe(j + 1, score, 'mix', tier, 150));
     for (const trial of trials) trial.durataAttivaSessione = trial.numero * 180;
     h.state.giorni.push({data:date, tentativi:trials, richiamo:recall === null ? null :
       {da:'2026-10-' + (12 + i), punti:recall, puntiSpontanei:recall}});
@@ -23,16 +23,16 @@ for (const recall of [null, 0, 1, 2, 4]) {
     const before = JSON.stringify(h.state.giorni);
     const next = prescription(h);
     assert.equal(next.fasciaParole, 1);
-    assert.equal(next.livello, 'media');
+    assert.equal(next.livello, 'mix');
     assert.equal(next.secondi, 150);
     assert.equal(JSON.stringify(h.state.giorni), before, 'Never alter historical scores or guided recall');
   });
 }
-test('At most one step; highest tier does not force Mix on low recall', () => {
+test('At most one step; highest Mix tier does not force Difficile on low recall', () => {
   assert.equal(prescription(history({tier:1})).fasciaParole, 2);
   const next = prescription(history({tier:2}));
   assert.equal(next.fasciaParole, 2);
-  assert.equal(next.livello, 'media');
+  assert.equal(next.livello, 'mix');
   assert.equal(next.secondi, 150);
 });
 test('Three days are not enough, four comparable days can suffice', () => {
@@ -67,7 +67,7 @@ test('At least three agile days, no long or ten-attempt day in the comparison wi
   const long = history(); long.state.giorni[0].tentativi[5].durataAttivaSessione = 2200;
   assert.equal(prescription(long).fasciaParole, 0);
   const many = history();
-  many.state.giorni[0].tentativi = Array.from({length:10}, (_, i) => probe(i+1, i===9 ? 15 : 8, 'media',0,150));
+  many.state.giorni[0].tentativi = Array.from({length:10}, (_, i) => probe(i+1, i===9 ? 15 : 8, 'mix',0,150));
   assert.equal(prescription(many).fasciaParole, 0);
 });
 test('New tier requires new evidence; old matching tier cannot be recycled after a change', () => {
