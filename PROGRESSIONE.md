@@ -1,24 +1,26 @@
-# Progressione lessicale e ponte per domani — 29 ottobre 2026
+# Progressione lessicale e ponte per domani — aggiornamento 13 novembre 2026
 
 ## Nuovo percorso Media: quota graduale
 
 Il nuovo percorso sostituisce in Media le regole del 18 ottobre descritte
-sotto. La prima nuova lista usa 3 parole della raccolta Difficile e 12 della
+sotto. La prima nuova lista usa 5 parole della raccolta Difficile e 10 della
 raccolta Media. La modalità visualizzata rimane Media: la quota è interna,
 non un passaggio improvviso di livello.
 
-Le parole aggiunte provengono prima dalla fascia di ingresso della raccolta
-Difficile; le altre mantengono la fascia Media già assegnata. Le aree sono
+Le parole aggiunte provengono prima dalla fascia intermedia della raccolta
+Difficile. La fascia di ingresso è esclusa dalla quota; esaurite le candidate
+intermedie nuove, si usa la superiore. Le altre mantengono la fascia Media
+già assegnata. Le aree sono
 mescolate. La difficoltà editoriale non è una misura individuale.
 
-- Dopo almeno quattro giornate comparabili, almeno tre agevoli nelle ultime
+- Dopo almeno tre giornate comparabili, almeno tre agevoli nelle ultime
   cinque e l'ultima agevole, la quota sale di una sola parola.
 - Restano i criteri prudenziali di giornata agevole e comparabilità riportati
   sotto. Si confrontano anche quota e versione del lessico; dopo ogni cambio
-  servono nuove giornate. I risultati precedenti non saltano la quota di 3.
-- Massimo 6 parole più impegnative su 15, mantenendo la maggioranza abituale.
+  servono nuove giornate. I risultati precedenti non saltano la quota di 5.
+- Massimo 8 parole più impegnative su 15.
   Due giornate faticose comparabili possono ridurre la quota di una parola,
-  senza scendere sotto 3. Un richiamo di ieri basso non aumenta il suo carico.
+  senza scendere sotto 5. Un richiamo di ieri basso non aumenta il suo carico.
 - In Media restano invariati modalità, fascia di base e tempo iniziale
   precedente. Non si sommano il vecchio aumento di fascia e la nuova quota.
   Per un nuovo profilo resta il valore iniziale preesistente di 3 minuti.
@@ -27,12 +29,24 @@ mescolate. La difficoltà editoriale non è una misura individuale.
 - Mix e Difficile conservano le regole precedenti. Una partita già avviata
   riprende la stessa lista e i tempi salvati, senza conversioni.
 
-Le nuove liste Media registrano versioneLessico 3, quota desiderata e quota
+Le nuove liste Media registrano versioneLessico 4, quota desiderata e quota
 effettiva in liste, tentativi, pausa/ripresa e backup. I dati precedenti
 restano compatibili. Se il gruppo impegnativo nuovo si esaurisce, si completa
 con parole Media senza dichiarare una quota inesistente. Quella lista non
 giustifica un aumento. Restano le protezioni dei 30 giorni e delle parole di
 ieri; il ripiego su parole meno recenti riguarda solo raccolte esaurite.
+
+Il report mostra la quota effettiva delle nuove liste e la fascia intermedia
+o superiore. Non modifica o riclassifica i risultati storici. La modalità
+continua a chiamarsi Media, ma la composizione della lista è ora visibile.
+
+Motivo dell'aggiornamento: la versione del 29 ottobre aggiungeva 3–6 parole
+della fascia di ingresso e richiedeva almeno quattro giornate comparabili.
+Quella scelta limitava sia la complessità sia la velocità della progressione.
+La richiesta del 13 novembre autorizza 5–8 parole e una fascia più impegnativa,
+non un allungamento delle sessioni. Una durata breve, da sola, non basta a
+far aumentare la quota. Le fasce sono classificazioni editoriali, non misure
+validate della difficoltà per il singolo giocatore.
 
 ## Ponte per domani
 
@@ -60,6 +74,7 @@ tutte le altre non dimostra da solo l'efficacia dell'esercizio.
 
 ```
 node tests/word-quota-regression.cjs
+node tests/stronger-words-regression.cjs
 node tests/bridge-regression.cjs
 ```
 

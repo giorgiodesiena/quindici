@@ -3,11 +3,11 @@ const assert = require('node:assert/strict');
 const {harness, probe} = require('./memory-regression.cjs');
 const tests = [];
 function test(name, work) { tests.push({name, work}); }
-function history(quota = 3, count = 5) {
+function history(quota = 5, count = 5) {
   const h = harness('2026-10-29');
   for (let i = 0; i < count; i++) {
     const trials = [6, 9, 12, 14, 15].map((score, j) => ({
-      ...probe(j + 1, score, 'media', 1, 150), versioneLessico:3,
+      ...probe(j + 1, score, 'media', 1, 150), versioneLessico:4,
       quotaImpegnative:quota, paroleImpegnativeLista:quota
     }));
     h.state.giorni.push({data:'2026-10-' + (24 + i), tentativi:trials,
@@ -16,29 +16,29 @@ function history(quota = 3, count = 5) {
   return h;
 }
 function prescribed(h) { return h.context.calcolaPrescrizioneGiornaliera(); }
-test('Migration starts at three, not at a quota inferred from old successes', () => {
+test('Migration starts at five, not at a quota inferred from old successes', () => {
   const h = history();
   for (const d of h.state.giorni) for (const t of d.tentativi) {
     t.versioneLessico = 2; delete t.quotaImpegnative; delete t.paroleImpegnativeLista;
   }
   const next = prescribed(h);
-  assert.equal(next.quotaImpegnative, 3);
+  assert.equal(next.quotaImpegnative, 5);
   assert.equal(next.secondi, 150); assert.equal(next.livello, 'media');
   assert.equal(next.fasciaParole, 1);
 });
-test('One extra word after four comparable days, with new evidence after each step', () => {
-  assert.equal(prescribed(history(3,3)).quotaImpegnative, 3);
-  assert.equal(prescribed(history(3,4)).quotaImpegnative, 4);
-  assert.equal(prescribed(history(4)).quotaImpegnative, 5);
-  assert.equal(prescribed(history(6)).quotaImpegnative, 6);
+test('One extra word after three favourable comparable days, with new evidence after each step', () => {
+  assert.equal(prescribed(history(5,2)).quotaImpegnative, 5);
+  assert.equal(prescribed(history(5,3)).quotaImpegnative, 6);
+  assert.equal(prescribed(history(6)).quotaImpegnative, 7);
+  assert.equal(prescribed(history(8)).quotaImpegnative, 8);
   const h = history();
-  for (const t of h.state.giorni[4].tentativi) {t.quotaImpegnative=4;t.paroleImpegnativeLista=4;}
-  assert.equal(prescribed(h).quotaImpegnative, 4);
+  for (const t of h.state.giorni[4].tentativi) {t.quotaImpegnative=6;t.paroleImpegnativeLista=6;}
+  assert.equal(prescribed(h).quotaImpegnative, 6);
 });
 test('Low recall does not force harder recall or change any historical result', () => {
   const h = history(); const before = JSON.stringify(h.state.giorni);
   const next = prescribed(h);
-  assert.equal(next.quotaImpegnative,4); assert.equal(next.secondi,150);
+  assert.equal(next.quotaImpegnative,6); assert.equal(next.secondi,150);
   assert.equal(next.fasciaParole,1); assert.equal(next.livello,'media');
   assert.equal(JSON.stringify(h.state.giorni),before);
 });
@@ -51,35 +51,35 @@ test('No increase on fatigue, help, incomplete lists, weak first recall or missi
     ts => {for(const t of ts){t.paroleImpegnativeLista=2;}}
   ]) {
     const h = history(); change(h.state.giorni[4].tentativi);
-    assert.equal(prescribed(h).quotaImpegnative,3);
+    assert.equal(prescribed(h).quotaImpegnative,5);
     assert.equal(prescribed(h).secondi,150);
   }
-  const h = history(4);
+  const h = history(6);
   h.state.giorni[0].tentativi[4].durataAttivaSessione=2200;
-  assert.equal(prescribed(h).quotaImpegnative,4);
+  assert.equal(prescribed(h).quotaImpegnative,6);
 });
 test('Repeated difficult days ease only the word quota, never the times', () => {
-  const h=history(5);
+  const h=history(7);
   for(const d of h.state.giorni.slice(-2)) d.tentativi[4].durataAttivaSessione=2200;
   const next=prescribed(h);
-  assert.equal(next.quotaImpegnative,4); assert.equal(next.secondi,150);
+  assert.equal(next.quotaImpegnative,6); assert.equal(next.secondi,150);
 });
 test('Obsolete results and differing actual study exposure cannot increase quota', () => {
   const h=history(); h.setDate('2026-11-08');
-  assert.equal(prescribed(h).quotaImpegnative,3);
+  assert.equal(prescribed(h).quotaImpegnative,5);
   const other=history(); for(const d of other.state.giorni.slice(0,4)) d.tentativi[0].tempoStudio=30;
-  assert.equal(prescribed(other).quotaImpegnative,3);
+  assert.equal(prescribed(other).quotaImpegnative,5);
 });
 test('Saved daily quota stays stable across reloads and another game', () => {
   const h=history();
-  h.state.prescrizioneGiornaliera={data:'2026-10-29',livello:'media',secondi:150,fasciaParole:1,quotaImpegnative:3};
-  assert.equal(prescribed(h).quotaImpegnative,3);
+  h.state.prescrizioneGiornaliera={data:'2026-10-29',livello:'media',secondi:150,fasciaParole:1,quotaImpegnative:5};
+  assert.equal(prescribed(h).quotaImpegnative,5);
   delete h.state.prescrizioneGiornaliera.quotaImpegnative;
-  assert.equal(prescribed(h).quotaImpegnative,3);
+  assert.equal(prescribed(h).quotaImpegnative,5);
   assert.equal(prescribed(h).secondi,150);
 });
 test('New Media lists contain exactly the assigned quota, unique and not yesterday words', () => {
-  for (const quota of [3,4,5,6]) {
+  for (const quota of [5,6,7,8]) {
     const h=history(); h.state.difficolta='media';h.state.quotaImpegnative=quota;h.state.fasciaParole=1;
     const yesterday=['sorgente','ambulatorio','borraccia','stivale'];
     h.state.serie={data:'2026-10-28',parole:yesterday};
@@ -111,7 +111,7 @@ test('Quota has no effect on study time adaptation or retrieval minimum', () => 
   const h=history();h.state.difficolta='media';h.state.punteggiSessione=[5,10];
   const base=h.context.calcolaMinimoRecuperoAdattivo().secondi;
   const study=h.context.calcolaTempoSuccessivo(10,15).secondi;
-  for(const quota of [3,4,5,6]) {
+  for(const quota of [5,6,7,8]) {
     h.state.quotaImpegnative=quota;
     assert.equal(h.context.calcolaMinimoRecuperoAdattivo().secondi,base);
     assert.equal(h.context.calcolaTempoSuccessivo(10,15).secondi,study);
@@ -121,20 +121,20 @@ test('New game metadata survives pause, resume and backup; legacy game keeps its
   const h=harness('2026-10-29');h.context.window.scrollTo=()=>{};
   h.context.iniziaSessione(true);
   const original=h.state.parole.join('|');
-  assert.equal(h.state.quotaImpegnative,3);
+  assert.equal(h.state.quotaImpegnative,5);
   h.context.riprendiPartita();
   assert.equal(h.state.parole.join('|'),original);
-  assert.equal(h.state.paroleImpegnativeLista,3);
-  assert.equal(h.state.versioneLessicoLista,3);
+  assert.equal(h.state.paroleImpegnativeLista,5);
+  assert.equal(h.state.versioneLessicoLista,4);
   // Layout is an external browser boundary; the behavioral browser test covers it.
   h.run('disegnaProgressi = function () {};');
   h.context.registraTentativo(5,[0,1,2,3,4,5,6,7,8,9]);
   const first=h.state.giorni[0].tentativi[0];
-  assert.equal(first.quotaImpegnative,3); assert.equal(first.paroleImpegnativeLista,3);
+  assert.equal(first.quotaImpegnative,5); assert.equal(first.paroleImpegnativeLista,5);
   await h.run('codaSalvataggioGiorni');
   const backup=await h.context.creaCopiaBackup();
   const parsed=h.context.leggiFileBackup(JSON.stringify(backup));
-  assert.equal(parsed.dati['quindici:giorni'][0].tentativi[0].quotaImpegnative,3);
+  assert.equal(parsed.dati['quindici:giorni'][0].tentativi[0].quotaImpegnative,5);
   const old=JSON.parse(h.storage.get('quindici:partita-in-pausa-v1'));
   delete old.stato.quotaImpegnative;delete old.stato.paroleImpegnativeLista;delete old.stato.versioneLessicoLista;
   h.context.scriviLocaleOggetto('quindici:partita-in-pausa-v1',old);
@@ -144,9 +144,9 @@ test('New game metadata survives pause, resume and backup; legacy game keeps its
   assert.equal(h.state.versioneLessicoLista,2);
 });
 test('Downgrade followed by one success cannot recycle successes from an older quota', () => {
-  const h=history(3);
-  for(const t of h.state.giorni[3].tentativi) {t.quotaImpegnative=4;t.paroleImpegnativeLista=4;}
-  assert.equal(prescribed(h).quotaImpegnative,3);
+  const h=history(5);
+  for(const t of h.state.giorni[3].tentativi) {t.quotaImpegnative=6;t.paroleImpegnativeLista=6;}
+  assert.equal(prescribed(h).quotaImpegnative,5);
 });
 test('Mix and Difficile histories remain comparable across nullable quota metadata', () => {
   for(const mode of ['mix','difficile']) {

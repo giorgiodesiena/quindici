@@ -20,7 +20,10 @@ async function main() {
       iniziaSessione(true);
       return {words:stato.parole.slice(),hard:stato.paroleImpegnativeLista,quota:stato.quotaImpegnative};
     });
-    assert.equal(list.words.length,15);assert.equal(list.hard,3);assert.equal(list.quota,3);
+    assert.equal(list.words.length,15);assert.equal(list.hard,5);assert.equal(list.quota,5);
+    const tiers=await page.evaluate(()=>stato.parole.map(w=>SCHEDE_PAROLE[normalizza(w)])
+      .filter(p=>p.livello==='difficile').map(p=>p.fascia));
+    assert(tiers.every(tier=>tier===1));
     await page.evaluate(()=>{
       clearInterval(stato.idTimer);
       const data=chiaveData(new Date());

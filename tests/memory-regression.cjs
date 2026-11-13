@@ -141,7 +141,7 @@ async function main() {
   const adaptation=harness(); successfulDays(adaptation);
   const next=adaptation.context.calcolaPrescrizioneGiornaliera();
   assert.equal(next.livello,"media"); assert.equal(next.secondi,120); assert.equal(next.fasciaParole,2);
-  assert.equal(next.quotaImpegnative,3,"Vecchi successi non saltano l'introduzione graduale");
+  assert.equal(next.quotaImpegnative,5,"Vecchi successi non saltano l'introduzione graduale");
   const mix=harness(); successfulDays(mix,5,"mix",2);
   assert.equal(mix.context.calcolaPrescrizioneGiornaliera().livello,"difficile");
   const missing=harness(); successfulDays(missing);
@@ -152,7 +152,7 @@ async function main() {
   const gradual=harness(); successfulDays(gradual,5,"media",0);
   const step=gradual.context.calcolaPrescrizioneGiornaliera();
   assert.equal(step.livello,"media"); assert.equal(step.fasciaParole,0); assert.equal(step.secondi,120);
-  assert.equal(step.quotaImpegnative,3);
+  assert.equal(step.quotaImpegnative,5);
   const saved={data:"2026-09-30",livello:"media",secondi:150,fasciaParole:1};
   gradual.state.prescrizioneGiornaliera=saved;
   assert.equal(gradual.context.calcolaPrescrizioneGiornaliera(),saved);
