@@ -2,51 +2,61 @@
 
 ## Nuovo percorso Media: quota graduale
 
-Il nuovo percorso sostituisce in Media le regole del 18 ottobre descritte
-sotto. La prima nuova lista usa 5 parole della raccolta Difficile e 10 della
-raccolta Media. La modalità visualizzata rimane Media: la quota è interna,
-non un passaggio improvviso di livello.
+Il percorso approvato sostituisce in Media la precedente quota di 5–8 parole
+intermedie. La prima nuova lista contiene tre gruppi esatti: 5 Difficile alta,
+5 Difficile intermedia e 5 Media alta. Mix non è una raccolta separata:
+il gruppo centrale concordato con l'utente corrisponde a Difficile intermedia.
+Le aree semantiche e l'ordine sono mescolati. La modalità visualizzata resta
+Media; la composizione compare esplicitamente nel report.
 
-Le parole aggiunte provengono prima dalla fascia intermedia della raccolta
-Difficile. La fascia di ingresso è esclusa dalla quota; esaurite le candidate
-intermedie nuove, si usa la superiore. Le altre mantengono la fascia Media
-già assegnata. Le aree sono
-mescolate. La difficoltà editoriale non è una misura individuale.
+| Passo | Difficile alta | Difficile intermedia | Media alta |
+|---|---:|---:|---:|
+| Iniziale | 5 | 5 | 5 |
+| 1 | 6 | 5 | 4 |
+| 2 | 7 | 4 | 4 |
+| 3 | 8 | 4 | 3 |
+| 4 | 9 | 3 | 3 |
+| 5 | 10 | 3 | 2 |
+
+Ogni passo sostituisce una sola parola di una fascia inferiore con una
+Difficile alta, senza superare le 15 parole. Le fasce sono classificazioni
+editoriali, non misure validate della difficoltà per il singolo giocatore.
 
 - Dopo almeno tre giornate comparabili, almeno tre agevoli nelle ultime
   cinque e l'ultima agevole, la quota sale di una sola parola.
 - Restano i criteri prudenziali di giornata agevole e comparabilità riportati
   sotto. Si confrontano anche quota e versione del lessico; dopo ogni cambio
   servono nuove giornate. I risultati precedenti non saltano la quota di 5.
-- Massimo 8 parole più impegnative su 15.
+- Massimo 10 parole Difficile alta su 15.
   Due giornate faticose comparabili possono ridurre la quota di una parola,
   senza scendere sotto 5. Un richiamo di ieri basso non aumenta il suo carico.
-- In Media restano invariati modalità, fascia di base e tempo iniziale
-  precedente. Non si sommano il vecchio aumento di fascia e la nuova quota.
+- In Media restano invariati modalità e tempo iniziale precedente.
+  La vecchia fascia di base resta nei dati, ma le nuove liste usano le tre
+  fasce esatte della tabella, non la vecchia selezione probabilistica.
   Per un nuovo profilo resta il valore iniziale preesistente di 3 minuti.
 - Non cambiano le formule di studio dei tentativi successivi né il minimo
   suggerito di recupero. Nessun blocco o durata massima viene introdotto.
 - Mix e Difficile conservano le regole precedenti. Una partita già avviata
   riprende la stessa lista e i tempi salvati, senza conversioni.
 
-Le nuove liste Media registrano versioneLessico 4, quota desiderata e quota
-effettiva in liste, tentativi, pausa/ripresa e backup. I dati precedenti
-restano compatibili. Se il gruppo impegnativo nuovo si esaurisce, si completa
-con parole Media senza dichiarare una quota inesistente. Quella lista non
-giustifica un aumento. Restano le protezioni dei 30 giorni e delle parole di
-ieri; il ripiego su parole meno recenti riguarda solo raccolte esaurite.
+Le nuove liste Media registrano versioneLessico 5. quotaImpegnative indica
+ora l'obiettivo Difficile alta, paroleImpegnativeLista il suo numero effettivo,
+composizioneLista i conteggi di tutti e tre i gruppi e delle eventuali altre
+fasce. Questi dati persistono in liste, tentativi, pausa/ripresa e backup.
+I vecchi risultati e le partite già iniziate non vengono convertiti.
 
-Il report mostra la quota effettiva delle nuove liste e la fascia intermedia
-o superiore. Non modifica o riclassifica i risultati storici. La modalità
-continua a chiamarsi Media, ma la composizione della lista è ora visibile.
+La raccolta Difficile alta ha 282 parole: al passo massimo non copre 30
+liste da 10 senza ripetizioni. Se una fascia nuova si esaurisce, si completa
+prima con Difficile intermedia, poi Media alta, infine le altre parole Media
+disponibili. Non si aggiungono parole Difficile alta oltre l'obiettivo per
+compensare altri gruppi esauriti. Le parole di ieri restano escluse; il
+ripiego sulle Media meno recenti resta solo per esaurimento della raccolta.
+Il report mostra i conteggi effettivi, senza attribuire una fascia falsa.
+Una composizione incompleta o diversa dall'obiettivo non giustifica aumenti.
 
-Motivo dell'aggiornamento: la versione del 29 ottobre aggiungeva 3–6 parole
-della fascia di ingresso e richiedeva almeno quattro giornate comparabili.
-Quella scelta limitava sia la complessità sia la velocità della progressione.
-La richiesta del 13 novembre autorizza 5–8 parole e una fascia più impegnativa,
-non un allungamento delle sessioni. Una durata breve, da sola, non basta a
-far aumentare la quota. Le fasce sono classificazioni editoriali, non misure
-validate della difficoltà per il singolo giocatore.
+Questa è una modifica del gioco richiesta dall'utente, non una dimostrazione
+di maggiore efficacia riabilitativa. Una durata breve da sola non basta per
+salire: restano necessari risultati favorevoli comparabili e senza aiuti.
 
 ## Ponte per domani
 
@@ -75,6 +85,7 @@ tutte le altre non dimostra da solo l'efficacia dell'esercizio.
 ```
 node tests/word-quota-regression.cjs
 node tests/stronger-words-regression.cjs
+node tests/three-band-regression.cjs
 node tests/bridge-regression.cjs
 ```
 

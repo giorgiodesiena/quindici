@@ -23,7 +23,8 @@ async function main() {
     assert.equal(list.words.length,15);assert.equal(list.hard,5);assert.equal(list.quota,5);
     const tiers=await page.evaluate(()=>stato.parole.map(w=>SCHEDE_PAROLE[normalizza(w)])
       .filter(p=>p.livello==='difficile').map(p=>p.fascia));
-    assert(tiers.every(tier=>tier===1));
+    assert.equal(tiers.filter(tier=>tier===2).length,5);
+    assert.equal(tiers.filter(tier=>tier===1).length,5);
     await page.evaluate(()=>{
       clearInterval(stato.idTimer);
       const data=chiaveData(new Date());

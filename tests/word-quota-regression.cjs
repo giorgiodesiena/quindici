@@ -7,7 +7,9 @@ function history(quota = 5, count = 5) {
   const h = harness('2026-10-29');
   for (let i = 0; i < count; i++) {
     const trials = [6, 9, 12, 14, 15].map((score, j) => ({
-      ...probe(j + 1, score, 'media', 1, 150), versioneLessico:4,
+      ...probe(j + 1, score, 'media', 1, 150), versioneLessico:5,
+      composizioneLista: {difficiliAlte:quota, difficiliIntermedie:({5:5,6:5,7:4,8:4,9:3,10:3})[quota],
+        medieAlte:({5:5,6:4,7:4,8:3,9:3,10:2})[quota], altre:0},
       quotaImpegnative:quota, paroleImpegnativeLista:quota
     }));
     h.state.giorni.push({data:'2026-10-' + (24 + i), tentativi:trials,
@@ -30,7 +32,7 @@ test('One extra word after three favourable comparable days, with new evidence a
   assert.equal(prescribed(history(5,2)).quotaImpegnative, 5);
   assert.equal(prescribed(history(5,3)).quotaImpegnative, 6);
   assert.equal(prescribed(history(6)).quotaImpegnative, 7);
-  assert.equal(prescribed(history(8)).quotaImpegnative, 8);
+  assert.equal(prescribed(history(10)).quotaImpegnative, 10);
   const h = history();
   for (const t of h.state.giorni[4].tentativi) {t.quotaImpegnative=6;t.paroleImpegnativeLista=6;}
   assert.equal(prescribed(h).quotaImpegnative, 6);
@@ -85,7 +87,7 @@ test('New Media lists contain exactly the assigned quota, unique and not yesterd
     h.state.serie={data:'2026-10-28',parole:yesterday};
     const words=h.context.pescaParole();
     assert.equal(words.length,15);assert.equal(new Set(words).size,15);
-    assert.equal(words.filter(w=>h.catalog[h.context.normalizza(w)].livello==='difficile').length,quota);
+    assert.equal(words.filter(w=>h.catalog[h.context.normalizza(w)].livello==='difficile' && h.catalog[h.context.normalizza(w)].fascia===2).length,quota);
     assert.equal(h.state.paroleImpegnativeLista,quota);
     assert(words.every(w=>!yesterday.includes(w)));
     assert.equal(h.state.storicoListe.at(-1).quotaImpegnative,quota);
@@ -125,7 +127,7 @@ test('New game metadata survives pause, resume and backup; legacy game keeps its
   h.context.riprendiPartita();
   assert.equal(h.state.parole.join('|'),original);
   assert.equal(h.state.paroleImpegnativeLista,5);
-  assert.equal(h.state.versioneLessicoLista,4);
+  assert.equal(h.state.versioneLessicoLista,5);
   // Layout is an external browser boundary; the behavioral browser test covers it.
   h.run('disegnaProgressi = function () {};');
   h.context.registraTentativo(5,[0,1,2,3,4,5,6,7,8,9]);

@@ -3,16 +3,18 @@ const assert = require('node:assert/strict');
 const {harness, probe} = require('./memory-regression.cjs');
 const tests = [];
 function test(name, run) { tests.push({name, run}); }
-function history(quota = 5, days = 3, version = 4) {
+function history(quota = 5, days = 3, version = 5) {
   const h = harness('2026-11-13');
   for (let i = 0; i < days; i++) {
     h.state.giorni.push({data:'2026-11-' + String(13-days+i).padStart(2,'0'),
       tentativi:[8,11,12,13,15].map((score,j) => ({...probe(j+1,score,'media',1,150),
-        versioneLessico:version,quotaImpegnative:quota,paroleImpegnativeLista:quota}))});
+        versioneLessico:version,quotaImpegnative:quota,paroleImpegnativeLista:quota,
+        composizioneLista:{difficiliAlte:quota,difficiliIntermedie:({5:5,6:5,7:4,8:4,9:3,10:3})[quota],
+          medieAlte:({5:5,6:4,7:4,8:3,9:3,10:2})[quota],altre:0}}))});
   }
   return h;
 }
-test('Migration introduces five intermediate words without changing times or reusing old successes', () => {
+test('Migration introduces five high-tier words without changing times or reusing old successes', () => {
   const h = history(3,5,3);
   const before = JSON.stringify(h.state.giorni);
   const p = h.context.calcolaPrescrizioneGiornaliera();
@@ -20,8 +22,8 @@ test('Migration introduces five intermediate words without changing times or reu
   assert.equal(p.fasciaParole,1); assert.equal(p.livello,'media');
   assert.equal(JSON.stringify(h.state.giorni),before);
 });
-test('Three favourable days increase one word, capped at eight, never after only two days', () => {
-  for (const [quota,days,want] of [[5,2,5],[5,3,6],[6,3,7],[7,3,8],[8,5,8]]) {
+test('Three favourable days increase one word, capped at ten, never after only two days', () => {
+  for (const [quota,days,want] of [[5,2,5],[5,3,6],[6,3,7],[7,3,8],[8,3,9],[9,3,10],[10,5,10]]) {
     const h=history(quota,days); const p=h.context.calcolaPrescrizioneGiornaliera();
     assert.equal(p.quotaImpegnative,want); assert.equal(p.secondi,150);
   }
@@ -59,10 +61,10 @@ test('Every new list has the exact quota from intermediate tiers, never entry-ti
     for(let day=1;day<=30;day++) {
       h.setDate('2026-10-'+String(day).padStart(2,'0'));
       const words=h.context.pescaParole();
-      const hard=words.map(w=>h.catalog[h.context.normalizza(w)]).filter(p=>p.livello==='difficile');
+      const hard=words.map(w=>h.catalog[h.context.normalizza(w)]).filter(p=>p.livello==='difficile'&&p.fascia===2);
       assert.equal(words.length,15);assert.equal(new Set(words).size,15);
       assert.equal(hard.length,quota);assert(hard.every(p=>p.fascia>=1));
-      assert.equal(h.state.paroleNuoveLista,15);assert.equal(h.state.versioneLessicoLista,4);
+      assert.equal(h.state.paroleNuoveLista,15);assert.equal(h.state.versioneLessicoLista,5);
     }
   }
 });
@@ -76,7 +78,7 @@ test('Exhausted intermediate pool never silently fills the hard quota with entry
 test('Today report exposes the actual harder quota without retroactively relabelling old games', () => {
   const h=history();h.setDate('2026-11-12');
   const text=h.context.testoRiepilogo();
-  assert.match(text,/Parole più impegnative: 5 su 15/);
+  assert.match(text,/Difficile alta: 5/);
   for(const t of h.state.giorni[2].tentativi)t.versioneLessico=3;
   assert(!h.context.testoRiepilogo().includes('fascia intermedia'));
 });

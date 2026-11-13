@@ -1520,6 +1520,7 @@ const stato = {
   fasciaParole: 0,
   quotaImpegnative: null,
   paroleImpegnativeLista: null,
+  composizioneLista: null,
   versioneLessicoLista: 2,
   secondiScelti: 180,
   secondiTentativo: 180,
@@ -1788,6 +1789,7 @@ function registraListaGenerata(parole) {
     fasciaParole: stato.fasciaParole,
     quotaImpegnative: stato.quotaImpegnative,
     paroleImpegnativeLista: stato.paroleImpegnativeLista,
+    composizioneLista: stato.composizioneLista,
     versioneLessico: stato.versioneLessicoLista,
     listaId: creaIdLista(parole),
     sessioneId: stato.sessioneId
@@ -1843,10 +1845,12 @@ function pescaParole() {
   const areeUsate = {};
   const fascia = fasciaSicura(stato.fasciaParole);
 
-  function estrai(livello, quante, soloNuove, fasciaPreferita) {
+  function estrai(livello, quante, soloNuove, fasciaPreferita, fasciaEsatta) {
     let candidate = Object.values(SCHEDE_PAROLE).filter(function (scheda) {
       return scheda.livello === livello && !escluse.has(normalizza(scheda.parola)) &&
-        (fasciaPreferita === undefined || scheda.fascia >= fasciaPreferita);
+        !scelte.includes(scheda.parola) &&
+        (fasciaPreferita === undefined || (fasciaEsatta ?
+          scheda.fascia === fasciaPreferita : scheda.fascia >= fasciaPreferita));
     });
     // Solo se l'archivio recente esaurisce il livello, riusa le meno recenti.
     // Le parole del richiamo di ieri restano sempre escluse.
@@ -1869,8 +1873,8 @@ function pescaParole() {
       candidate = candidate.concat(ripetibili.slice(0, quante - candidate.length));
     }
     for (let i = 0; i < quante && candidate.length > 0; i++) {
-      // La quota impegnativa esclude la fascia di ingresso: prima intermedia,
-      // poi superiore se le parole intermedie nuove sono esaurite.
+      // Le nuove quote usano fasce esatte; gli altri percorsi mantengono
+      // la selezione probabilistica fra fascia corrente e vicine.
       let disponibili = candidate;
       if (fasciaPreferita !== undefined) {
         const distanza = Math.min.apply(null, candidate.map(function (p) {
@@ -1901,9 +1905,17 @@ function pescaParole() {
   const usaQuota = stato.difficolta === "media" && Number.isInteger(stato.quotaImpegnative);
   if (usaQuota) {
     stato.quotaImpegnative = quotaImpegnativeSicura(stato.quotaImpegnative);
-    estrai("difficile", stato.quotaImpegnative, true, 1);
-    stato.paroleImpegnativeLista = scelte.length;
+    const quote = composizionePerQuota(stato.quotaImpegnative);
+    estrai("difficile", quote.difficiliAlte, true, 2, true);
+    estrai("difficile", quote.difficiliIntermedie, true, 1, true);
+    estrai("media", quote.medieAlte, true, 2, true);
+    // La novità prevale sulla quota quando una fascia è esaurita. Non si
+    // aggiungono parole alte oltre l'obiettivo per compensare altre carenze.
+    estrai("difficile", 15 - scelte.length, true, 1, true);
+    estrai("media", 15 - scelte.length, true, 2, true);
     estrai("media", 15 - scelte.length);
+    stato.composizioneLista = contaFasceLista(scelte);
+    stato.paroleImpegnativeLista = stato.composizioneLista.difficiliAlte;
   } else if (stato.difficolta === "mix") {
     const difficili = [5, 7, 9][fascia];
     estrai("media", 15 - difficili);
@@ -1911,8 +1923,11 @@ function pescaParole() {
   } else {
     estrai(stato.difficolta === "difficile" ? "difficile" : "media", 15);
   }
-  stato.versioneLessicoLista = usaQuota ? 4 : 2;
-  if (!usaQuota) stato.paroleImpegnativeLista = null;
+  stato.versioneLessicoLista = usaQuota ? 5 : 2;
+  if (!usaQuota) {
+    stato.paroleImpegnativeLista = null;
+    stato.composizioneLista = null;
+  }
   mescola(scelte);
   stato.paroleNuoveLista = scelte.filter(function (p) { return !escluse.has(normalizza(p)); }).length;
   stato.rinforziOggi = [];
@@ -2479,6 +2494,7 @@ function prontoPerPassoLessicale(recenti, riferimento) {
         Number(prima.secondi) !== Number(riferimento.secondi)) break;
     if (prima.versioneLessico >= 3 &&
         prima.paroleImpegnativeLista !== prima.quotaImpegnative) return false;
+    if (prima.versioneLessico === 5 && !composizioneCompleta(prima)) return false;
     // Una giornata lunga frena l'aumento anche se lo studio iniziale è diverso.
     const durata = durataAttivaSessioneDaTentativi(prove);
     if (prove.length >= MAX_TENTATIVI_CONSECUTIVI ||
@@ -2487,24 +2503,51 @@ function prontoPerPassoLessicale(recenti, riferimento) {
     valutate++;
     if (apprendimentoListaAgevole(giorno)) agevoli++;
   }
-  return valutate >= (riferimento.versioneLessico === 4 ? 3 : 4) && agevoli >= 3;
+  return valutate >= (riferimento.versioneLessico >= 4 ? 3 : 4) && agevoli >= 3;
 }
 
 function quotaImpegnativeSicura(valore) {
   if (!Number.isInteger(valore)) return 5;
-  return Math.max(5, Math.min(8, valore));
+  return Math.max(5, Math.min(10, valore));
+}
+
+function composizionePerQuota(quota) {
+  const alte = quotaImpegnativeSicura(quota);
+  const intermedie = 5 - Math.floor((alte - 5) / 2);
+  return {difficiliAlte: alte, difficiliIntermedie: intermedie,
+    medieAlte: 15 - alte - intermedie, altre: 0};
+}
+
+function contaFasceLista(parole) {
+  const conteggi = {difficiliAlte: 0, difficiliIntermedie: 0, medieAlte: 0, altre: 0};
+  for (const parola of parole) {
+    const scheda = SCHEDE_PAROLE[normalizza(parola)];
+    if (scheda && scheda.livello === "difficile" && scheda.fascia === 2) conteggi.difficiliAlte++;
+    else if (scheda && scheda.livello === "difficile" && scheda.fascia === 1) conteggi.difficiliIntermedie++;
+    else if (scheda && scheda.livello === "media" && scheda.fascia === 2) conteggi.medieAlte++;
+    else conteggi.altre++;
+  }
+  return conteggi;
+}
+
+function composizioneCompleta(prova) {
+  if (!prova.composizioneLista) return false;
+  const attesa = composizionePerQuota(prova.quotaImpegnative);
+  return Object.keys(attesa).every(function (campo) {
+    return prova.composizioneLista[campo] === attesa[campo];
+  });
 }
 
 function prescrizioneQuotaMedia(recenti, prima) {
   let quota = quotaImpegnativeSicura(prima.quotaImpegnative);
   let motivo = "Mantengo modalità e tempi: " + quota +
-    " parole della fascia intermedia o superiore della raccolta Difficile.";
-  if (prima.versioneLessico !== 4) {
+    " parole Difficile di fascia alta, con Difficile intermedia e Media alta.";
+  if (prima.versioneLessico !== 5) {
     quota = 5;
-    motivo = "La nuova lista contiene 5 parole della fascia intermedia della raccolta Difficile. I tempi non cambiano; prima di aumentare raccolgo nuove giornate.";
-  } else if (quota < 8 && prontoPerPassoLessicale(recenti, prima)) {
+    motivo = "Parto da 5 parole Difficile alta, 5 Difficile intermedia e 5 Media alta. I tempi non cambiano; prima di aumentare raccolgo nuove giornate.";
+  } else if (quota < 10 && prontoPerPassoLessicale(recenti, prima)) {
     quota++;
-    motivo = "Più giornate sono state agevoli: aggiungo una sola parola più impegnativa, per un totale di " +
+    motivo = "Più giornate sono state agevoli: sostituisco una parola con una Difficile di fascia alta, per un totale di " +
       quota + " su 15. Modalità e tempi restano invariati.";
   } else {
     let faticose = 0;
@@ -2526,7 +2569,7 @@ function prescrizioneQuotaMedia(recenti, prima) {
   }
   return {
     data: chiaveData(new Date()), livello: "media", secondi: prima.secondi || 180,
-    fasciaParole: fasciaSicura(prima.fasciaParole), quotaImpegnative: quota, versioneLessico: 4,
+    fasciaParole: fasciaSicura(prima.fasciaParole), quotaImpegnative: quota, versioneLessico: 5,
     motivo: motivo, sfida: false, livelloPrecedente: null, tempoPrecedente: null
   };
 }
@@ -2540,8 +2583,8 @@ function calcolaPrescrizioneGiornaliera() {
     // Compatibilità con le prescrizioni create prima delle fasce interne.
     salvata.fasciaParole = fasciaSicura(salvata.fasciaParole);
     if (salvata.livello === "media") {
-      salvata.quotaImpegnative = salvata.versioneLessico === 4 ? quotaImpegnativeSicura(salvata.quotaImpegnative) : 5;
-      salvata.versioneLessico = 4;
+      salvata.quotaImpegnative = salvata.versioneLessico === 5 ? quotaImpegnativeSicura(salvata.quotaImpegnative) : 5;
+      salvata.versioneLessico = 5;
     }
     return stato.prescrizioneGiornaliera;
   }
@@ -2555,8 +2598,8 @@ function calcolaPrescrizioneGiornaliera() {
       secondi: prima.secondi || 180,
       fasciaParole: fasciaSicura(prima.fasciaParole),
       quotaImpegnative: (prima.livello || "media") === "media" ?
-        (prima.versioneLessico === 4 ? quotaImpegnativeSicura(prima.quotaImpegnative) : 5) : null,
-      versioneLessico: (prima.livello || "media") === "media" ? 4 : (prima.versioneLessico || 2),
+        (prima.versioneLessico === 5 ? quotaImpegnativeSicura(prima.quotaImpegnative) : 5) : null,
+      versioneLessico: (prima.livello || "media") === "media" ? 5 : (prima.versioneLessico || 2),
       motivo: "Mantengo per tutta la giornata l'impostazione già assegnata al primo esercizio.",
       sfida: prima.sfidaAutomatica === true,
       livelloPrecedente: prima.livelloBaseSfida || null,
@@ -2567,7 +2610,7 @@ function calcolaPrescrizioneGiornaliera() {
   const recenti = ultimeGiornateAllenate(14);
   if (recenti.length === 0) {
     return {
-      data: oggi, livello: "media", secondi: 180, fasciaParole: 0, quotaImpegnative: 5, versioneLessico: 4,
+      data: oggi, livello: "media", secondi: 180, fasciaParole: 0, quotaImpegnative: 5, versioneLessico: 5,
       motivo: "È il primo allenamento registrato: parto da Media con 3 minuti.", sfida: false
     };
   }
@@ -4374,6 +4417,7 @@ function registraTentativo(punti, indiciMancanti) {
     versioneLessico: stato.versioneLessicoLista,
     quotaImpegnative: stato.quotaImpegnative,
     paroleImpegnativeLista: stato.paroleImpegnativeLista,
+    composizioneLista: stato.composizioneLista,
     sfidaAutomatica: stato.sfidaAutomatica,
     livelloBaseSfida: stato.livelloBaseSfida,
     tempoBaseSfida: stato.tempoBaseSfida,
@@ -6405,6 +6449,12 @@ function testoRiepilogo() {
           (proveSessione.length === 1 ? " tentativo" : " tentativi");
         righe.push(intestazione);
         const primaProvaSessione = proveSessione[0];
+        if (primaProvaSessione.versioneLessico === 5 && primaProvaSessione.composizioneLista) {
+          const gruppi = primaProvaSessione.composizioneLista;
+          righe.push("🔎 Parole della lista · Difficile alta: " + gruppi.difficiliAlte +
+            " · Difficile intermedia: " + gruppi.difficiliIntermedie + " · Media alta: " + gruppi.medieAlte +
+            (gruppi.altre > 0 ? " · Altre fasce: " + gruppi.altre : ""));
+        }
         if (primaProvaSessione.versioneLessico === 4 &&
             Number.isInteger(primaProvaSessione.paroleImpegnativeLista)) {
           righe.push("🔎 Parole più impegnative: " + primaProvaSessione.paroleImpegnativeLista +
@@ -6903,7 +6953,7 @@ function giornateComparabili(giorno, riferimento) {
 
 const CAMPI_PARTITA = [
   'parole','scritte','mancanti','difficolta','fasciaParole','secondiScelti','secondiTentativo',
-  'quotaImpegnative','paroleImpegnativeLista','versioneLessicoLista',
+  'quotaImpegnative','paroleImpegnativeLista','composizioneLista','versioneLessicoLista',
   'secondiUsatiTentativo','secondiRimasti','secondiTotaliFase','fase','tentativo',
   'secondiMinimiRecupero','secondiUsatiRecupero','punteggiSessione','sessioneId','dataSessione',
   'inizioTentativiSessione','inizioSessioneTimestamp','inizioTentativoTimestamp',
@@ -7067,6 +7117,7 @@ function riprendiPartita() {
   // Una partita precedente all'aggiornamento conserva lista e metadati originali.
   stato.quotaImpegnative = null;
   stato.paroleImpegnativeLista = null;
+  stato.composizioneLista = null;
   stato.versioneLessicoLista = 2;
   for (const campo of CAMPI_PARTITA) if (copia.stato[campo] !== undefined) stato[campo] = copia.stato[campo];
   stato.modalita = 'sessione';
