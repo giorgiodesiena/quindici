@@ -59,8 +59,33 @@ async function main() {
     assert.equal(await page.locator('#pannello-ripasso-breve').isVisible(),false);
     await page.reload();await page.waitForLoadState('networkidle');
     assert.equal(await page.locator('#pannello-ripasso-breve').isVisible(),false);
+    await page.evaluate(async () => {
+      const oggi = chiaveData(new Date());
+      const ieri = chiaveSpostata(oggi, -1);
+      const inizio = new Date(ieri + 'T23:55:00').getTime();
+      const fine = new Date(oggi + 'T00:05:00').getTime();
+      stato.giorni = [{data:ieri, richiamo:null, completatoAl:2, tentativi:[8,15].map((punti,i) => ({
+        numero:i+1, punti, livello:'media', secondi:150,
+        sessioneId:ieri+'-'+inizio+'-12345', durataTotaleSessione:(fine-inizio)/1000,
+        durataTotaleTentativo:120, tempoStudio:60, tempoRecuperoEffettivo:60
+      }))}, {data:oggi, tentativi:[], richiamo:{da:ieri, punti:0}, completatoAl:null}];
+      await salvaGiorni();
+    });
+    await page.reload();await page.waitForLoadState('networkidle');
+    const shared = await page.evaluate(async () => {
+      let messaggio;
+      // Intercept only the operating-system share sheet; no real message is sent.
+      Object.defineProperty(navigator, 'share', {configurable:true, value:async ({text}) => {messaggio=text;}});
+      await condividiRiepilogo();
+      return messaggio;
+    });
+    assert.match(shared, /Completato: 15 parole su 15 al tentativo 2/);
+    assert.match(shared, /Partita iniziata/);
+    assert.match(shared, /Memoria di ieri/);
+    assert.match(shared, /2\. 15 parole/);
     assert.deepEqual(errors,[]);
     console.log('PASS: mobile 390px, quota, bridge preparation/recall/result/reload, no JS errors or overflow');
+    console.log('PASS: overnight report loaded from storage and passed complete to native sharing');
   } finally {await browser.close();}
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

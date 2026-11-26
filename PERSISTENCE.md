@@ -70,3 +70,23 @@ compatibilità con le bozze precedenti e backup dei ponti con una sola parola.
 Controllo manuale eseguito: apertura della sezione e download JSON nel browser
 desktop, più layout a 390 pixel di larghezza. Il comportamento del selettore
 File/Download va verificato sul telefono reale; non è stato simulato iOS o Android.
+
+## Partite oltre mezzanotte (26 novembre 2026)
+
+Lo storico conserva ogni partita sotto la data di inizio. Ogni nuovo tentativo
+salva anche la data locale di registrazione. Il report giornaliero include tutte
+le prove delle partite iniziate prima ma con l'ultimo tentativo registrato oggi,
+insieme alle partite e al richiamo svolti oggi. Una nota indica la data di inizio;
+non vengono spostati i dati né riassegnati i richiami nello storico.
+
+Per le partite precedenti si ricava la data dell'ultimo tentativo dal timestamp
+iniziale già presente nell'identificatore e dalla durata cumulativa salvata.
+Questa ricostruzione ha la precisione dei secondi registrati; se mancano questi
+campi non si inventa una data. Il report non recupera indiscriminatamente tutte
+le partite del giorno precedente e non torna a essere settimanale.
+
+Regressione: `node tests/overnight-report-regression.cjs`. Copre registrazione,
+riapertura, partite precedenti, più partite, cambio settimana/mese/anno e storico
+immutato. `tests/browser-smoke.cjs` verifica anche caricamento e condivisione
+del report completo in Chrome a 390 pixel, con dati sintetici e senza inviare
+messaggi reali.

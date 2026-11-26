@@ -4404,6 +4404,7 @@ function registraTentativo(punti, indiciMancanti) {
 
   const prova = {
     numero: stato.tentativo,
+    dataRegistrazione: chiaveData(new Date()),
     punti: punti,
     secondi: stato.secondiTentativo,
     tempoStudio: stato.secondiUsatiTentativo,
@@ -6290,9 +6291,46 @@ function graficiDiFinePeriodo(oggi, oggiChiave) {
   return righe;
 }
 
+function dataUltimoTentativoPerReport(sessione) {
+  const prova = sessione.tentativi[sessione.tentativi.length - 1];
+  if (dataBackup(prova.dataRegistrazione)) return prova.dataRegistrazione;
+  // Le partite precedenti salvavano l'inizio nell'ID e la durata cumulativa.
+  const id = /^(\d{4}-\d{2}-\d{2})-(\d+)-\d+$/.exec(sessione.sessioneId || "");
+  if (!id || typeof prova.durataTotaleSessione !== "number" ||
+      !Number.isFinite(prova.durataTotaleSessione) || prova.durataTotaleSessione < 0) return null;
+  const inizio = new Date(Number(id[2]));
+  const fine = new Date(Number(id[2]) + prova.durataTotaleSessione * 1000);
+  if (!Number.isFinite(inizio.getTime()) || !Number.isFinite(fine.getTime()) ||
+      chiaveData(inizio) !== id[1]) return null;
+  return chiaveData(fine);
+}
+
+function giornoPerRiepilogo(chiave) {
+  const originale = trovaGiorno(chiave);
+  const tentativi = [];
+  // Vista di sola lettura: storico e richiamo restano legati alle date originali.
+  for (const giorno of stato.giorni) {
+    if (giorno.data >= chiave) continue;
+    for (const sessione of sessioniDelGiorno(giorno)) {
+      if (dataUltimoTentativoPerReport(sessione) !== chiave) continue;
+      for (const prova of sessione.tentativi) {
+        tentativi.push(Object.assign({}, prova, {dataOrigineReport: giorno.data}));
+      }
+    }
+  }
+  if (tentativi.length === 0) return originale;
+  if (originale) tentativi.push(...originale.tentativi);
+  const completo = tentativi.findIndex(function (prova) { return prova.punti === 15; });
+  return Object.assign({}, originale || {data:chiave, richiamo:null}, {
+    tentativi:tentativi, completatoAl:completo < 0 ? null : completo + 1
+  });
+}
+
 function configurazioneRiepilogo(oggi) {
   const oggiChiave = chiaveData(oggi);
-  const oggiRiassunto = riassuntoGiorno(trovaGiorno(oggiChiave));
+  const giornoReport = giornoPerRiepilogo(oggiChiave);
+  const oggiRiassunto = riassuntoGiorno(giornoReport);
+  oggiRiassunto.giornoReport = giornoReport;
   oggiRiassunto.chiave = oggiChiave;
   oggiRiassunto.data = oggi;
   return {
@@ -6304,7 +6342,7 @@ function configurazioneRiepilogo(oggi) {
 function consiglioPersonalizzatoRiepilogo(giorni) {
   let giornoScelto = null;
   for (let i = giorni.length - 1; i >= 0; i--) {
-    const candidato = trovaGiorno(giorni[i].chiave);
+    const candidato = giorni[i].giornoReport || trovaGiorno(giorni[i].chiave);
     if (candidato !== null && candidato.tentativi.length > 0) {
       giornoScelto = candidato;
       break;
@@ -6385,7 +6423,7 @@ function testoRiepilogo() {
       righe.push("");
       righe.push("📅 " + etichettaDataConGiorno(g.chiave));
 
-      const giornoOriginale = trovaGiorno(g.chiave);
+      const giornoOriginale = g.giornoReport || trovaGiorno(g.chiave);
       const sessioni = sessioniDelGiorno(giornoOriginale);
       const parolePartiteReport = [];
       let totaleTentativi = 0;
@@ -6440,7 +6478,8 @@ function testoRiepilogo() {
 
       for (let j = 0; j < sessioni.length; j++) {
         const proveSessione = sessioni[j].tentativi;
-        parolePartiteReport.push(paroleDellaSessionePerReport(sessioni[j], g.chiave));
+        const dataOrigine = proveSessione[0].dataOrigineReport;
+        parolePartiteReport.push(paroleDellaSessionePerReport(sessioni[j], dataOrigine || g.chiave));
         const dettaglioDurata = dettaglioDurataSessione(sessioni[j]);
         const durataAttiva = durataAttivaSessione(sessioni[j]);
         let intestazione = sessioni.length > 1 ? "🎮 Partita " + (j + 1) + " · " : "🎮 ";
@@ -6448,6 +6487,9 @@ function testoRiepilogo() {
           " · " + proveSessione.length +
           (proveSessione.length === 1 ? " tentativo" : " tentativi");
         righe.push(intestazione);
+        if (dataOrigine) {
+          righe.push("↪ Partita iniziata " + etichettaDataConGiorno(dataOrigine) + " e proseguita oggi");
+        }
         const primaProvaSessione = proveSessione[0];
         if (primaProvaSessione.versioneLessico === 5 && primaProvaSessione.composizioneLista) {
           const gruppi = primaProvaSessione.composizioneLista;
